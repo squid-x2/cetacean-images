@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cetacean ID Quiz</title>
-  <!-- PapaParse cleanly reads your Google Sheet CSV even if descriptions contain commas -->
-  <script src="https://unpkg.com"></script>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -41,7 +39,11 @@
       align-items: center;
       justify-content: center;
       margin-bottom: 1rem;
-      color: #64748b;
+      color: #94a3b8;
+      text-align: center;
+      padding: 1rem;
+      box-sizing: border-box;
+      word-break: break-word;
     }
     img {
       width: 100%;
@@ -109,7 +111,7 @@
     <div id="feedback" class="feedback"></div>
   </div>
 
-    <script>
+  <script>
     // PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL INSIDE THE QUOTES BELOW:
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR6rsc_TEJcOd_lWDJ82gRCnWG5ns9mZgXjshXIFZM7Qa3hI4RBAgvk3LOYdJZB_LWYAOi-lOM_saWY/pub?gid=0&single=true&output=csv";
 
@@ -126,7 +128,7 @@
     const feedbackEl = document.getElementById("feedback");
     const scoreEl = document.getElementById("score");
 
-    // Built-in CSV parser (handles commas inside quotes cleanly)
+    // Self-contained CSV parser (no external libraries required)
     function parseCSV(text) {
       const rows = [];
       let row = [];
@@ -160,6 +162,8 @@
         if (row.some(cell => cell.trim() !== "")) rows.push(row);
       }
 
+      if (rows.length < 2) return [];
+
       const headers = rows[0].map(h => h.trim());
       return rows.slice(1).map(r => {
         const obj = {};
@@ -171,10 +175,23 @@
     }
 
     async function loadSheetData() {
+      if (!SHEET_CSV_URL || SHEET_CSV_URL.includes("PASTE_YOUR_PUBLISHED")) {
+        imgBoxEl.innerHTML = "<span>Paste your published Google Sheet CSV URL into line 88 of index.html.</span>";
+        return;
+      }
+
       try {
-        const response = await fetch(SHEET_CSV_URL);
+        // Cache-buster query param ensures fresh sheet edits load faster
+        const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const response = await fetch(`${SHEET_CSV_URL}${separator}t=${Date.now()}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
         const csvText = await response.text();
+        if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
+          imgBoxEl.innerHTML = "<span>Your link returned a webpage instead of CSV data. Re-publish your sheet as Comma-separated values (.csv).</span>";
+          return;
+        }
+
         const data = parseCSV(csvText);
 
         cetaceans = data.map(row => {
@@ -204,7 +221,7 @@
         }).filter(item => item.commonName && item.images.length > 0);
 
         if (cetaceans.length === 0) {
-          imgBoxEl.innerHTML = "<span>No valid rows found. Check that Row 1 has Common_Name and Image_1.</span>";
+          imgBoxEl.innerHTML = "<span>No valid rows found. Make sure Row 1 has Common_Name and Image_1, and at least one row has a photo URL.</span>";
           return;
         }
 
@@ -212,7 +229,7 @@
         btnEl.disabled = false;
         pickRandomSpecies();
       } catch (err) {
-        imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}). Make sure your link ends in output=csv.</span>`;
+        imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}). Check that your sheet is published to the web as CSV.</span>`;
       }
     }
 
@@ -236,7 +253,15 @@
       currentSpecies = nextSpecies;
       lastImageIndex = imgIndex;
       const imgUrl = currentSpecies.images[imgIndex];
-      imgBoxEl.innerHTML = `<img src="${imgUrl}" alt="Cetacean photo" onerror="this.parentElement.innerHTML='<span>Image failed to load. Check URL in sheet:<br><small>${imgUrl}</small></span>'" />`;
+
+      imgBoxEl.innerHTML = "";
+      const img = document.createElement("img");
+      img.src = imgUrl;
+      img.alt = "Cetacean to identify";
+      img.onerror = () => {
+        imgBoxEl.innerHTML = `<span>Photo failed to load. Check this URL in your sheet:<br><small>${imgUrl}</small></span>`;
+      };
+      imgBoxEl.appendChild(img);
     }
 
     function normalize(text) {
