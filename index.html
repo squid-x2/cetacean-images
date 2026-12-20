@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cetacean ID Quiz</title>
+  <!-- PapaParse cleanly reads your Google Sheet CSV even if descriptions contain commas -->
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+      margin: 0;
+    }
+    .card {
+      background: #1e293b;
+      max-width: 540px;
+      width: 100%;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 1rem;
+    }
+    .img-box {
+      width: 100%;
+      height: 300px;
+      background: #0f172a;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+      color: #64748b;
+    }
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+    }
+    input {
+      flex: 1;
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 1rem;
+    }
+    button {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    button:hover { background: #7dd3fc; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .feedback {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 8px;
+      display: none;
+      line-height: 1.5;
+    }
+    .correct { background: #064e3b; border: 1px solid #10b981; }
+    .wrong { background: #7f1d1d; border: 1px solid #ef4444; }
+    .sci-name { font-style: italic; color: #cbd5e1; }
+    .photo-badge {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <span>Cetacean Field ID</span>
+      <span id="score">Score: 0 / 0</span>
+    </div>
+
+    <div class="img-box" id="img-box">
+      <span>Loading species from Google Sheet...</span>
+    </div>
+
+    <div class="controls">
+      <input type="text" id="guess-input" placeholder="Type common or scientific name..." autocomplete="off" disabled />
+      <button id="action-btn" disabled>Check</button>
+    </div>
+
+    <div id="feedback" class="feedback"></div>
+  </div>
+
+  <script>
+    // PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL INSIDE THE QUOTES BELOW:
+    const SHEET_CSV_URL = "PASTE_YOUR_PUBLISHED_CSV_LINK_HERE";
+
+    let cetaceans = [];
+    let currentSpecies = null;
+    let lastImageIndex = -1;
+    let score = 0;
+    let total = 0;
+    let answered = false;
+
+    const imgBoxEl = document.getElementById("img-box");
+    const inputEl = document.getElementById("guess-input");
+    const btnEl = document.getElementById("action-btn");
+    const feedbackEl = document.getElementById("feedback");
+    const scoreEl = document.getElementById("score");
+
+    function loadSheetData() {
+      Papa.parse(SHEET_CSV_URL, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          cetaceans = results.data.map(row => {
+            // Automatically grabs Image_1, Image_2, Image_3, etc.
+            const images = Object.keys(row)
+              .filter(key => key.trim().toLowerCase().startsWith("image_") && row[key].trim() !== "")
+              .map(key => row[key].trim());
+
+            // Builds accepted answers list from Accepted_Answers + Common_Name + Scientific_Name
+            const extraAnswers = (row.Accepted_Answers || "")
+              .split("|")
+              .map(a => a.trim())
+              .filter(Boolean);
+
+            const allAnswers = [
+              row.Common_Name,
+              row.Scientific_Name,
+              ...extraAnswers
+            ].filter(Boolean);
+
+            return {
+              commonName: (row.Common_Name || "").trim(),
+              scientificName: (row.Scientific_Name || "").trim(),
+              family: (row.Family || "").trim(),
+              acceptedAnswers: allAnswers,
+              features: (row.Features || "").trim(),
+              images: images
+            };
+          }).filter(item => item.commonName && item.images.length > 0);
+
+          if (cetaceans.length === 0) {
+            imgBoxEl.innerHTML = "<span>No valid rows found. Check your CSV link and column headers.</span>";
+            return;
+          }
+
+          inputEl.disabled = false;
+          btnEl.disabled = false;
+          pickRandomSpecies();
+        },
+        error: function() {
+          imgBoxEl.innerHTML = "<span>Error loading Google Sheet. Make sure it is published as CSV.</span>";
+        }
+      });
+    }
+
+    function pickRandomSpecies() {
+      answered = false;
+      feedbackEl.style.display = "none";
+      inputEl.value = "";
+      inputEl.disabled = false;
+      btnEl.textContent = "Check";
+      inputEl.focus();
+
+      const nextSpecies = cetaceans[Math.floor(Math.random() * cetaceans.length)];
+
+      let imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
+      if (nextSpecies === currentSpecies && nextSpecies.images.length > 1) {
+        while (imgIndex === lastImageIndex) {
+          imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
+        }
+      }
+
+      currentSpecies = nextSpecies;
+      lastImageIndex = imgIndex;
+      imgBoxEl.innerHTML = `<img src="${currentSpecies.images[imgIndex]}" alt="Cetacean to identify" />`;
+    }
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/['’]/g, "").trim();
+    }
+
+    function checkAnswer() {
+      if (answered) {
+        pickRandomSpecies();
+        return;
+      }
+
+      const userGuess = normalize(inputEl.value);
+      if (!userGuess) return;
+
+      answered = true;
+      total++;
+      inputEl.disabled = true;
+      btnEl.textContent = "Next";
+
+      const isCorrect = currentSpecies.acceptedAnswers
+        .map(normalize)
+        .includes(userGuess);
+
+      if (isCorrect) score++;
+      scoreEl.textContent = `Score: ${score} / ${total}`;
+
+      feedbackEl.className = `feedback ${isCorrect ? "correct" : "wrong"}`;
+      feedbackEl.innerHTML = `
+        <strong>${isCorrect ? "Correct!" : "Not quite."}</strong> 
+        ${currentSpecies.commonName} (<span class="sci-name">${currentSpecies.scientificName}</span>)${currentSpecies.family ? ` — ${currentSpecies.family}` : ""}<br/>
+        ${currentSpecies.features ? `<div style="margin-top: 0.4rem;">${currentSpecies.features}</div>` : ""}
+        <div class="photo-badge">Photo ${lastImageIndex + 1} of ${currentSpecies.images.length} for this species</div>
+      `;
+      feedbackEl.style.display = "block";
+    }
+
+    btnEl.addEventListener("click", checkAnswer);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkAnswer();
+    });
+
+    loadSheetData();
+  </script>
+</body>
+</html>
