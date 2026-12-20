@@ -109,7 +109,7 @@
     <div id="feedback" class="feedback"></div>
   </div>
 
-  <script>
+    <script>
     // PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL INSIDE THE QUOTES BELOW:
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR6rsc_TEJcOd_lWDJ82gRCnWG5ns9mZgXjshXIFZM7Qa3hI4RBAgvk3LOYdJZB_LWYAOi-lOM_saWY/pub?gid=0&single=true&output=csv";
 
@@ -126,53 +126,94 @@
     const feedbackEl = document.getElementById("feedback");
     const scoreEl = document.getElementById("score");
 
-    function loadSheetData() {
-      Papa.parse(SHEET_CSV_URL, {
-        download: true,
-        header: true,
-        skipEmptyLines: true,
-        complete: function(results) {
-          cetaceans = results.data.map(row => {
-            // Automatically grabs Image_1, Image_2, Image_3, etc.
-            const images = Object.keys(row)
-              .filter(key => key.trim().toLowerCase().startsWith("image_") && row[key].trim() !== "")
-              .map(key => row[key].trim());
+    // Built-in CSV parser (handles commas inside quotes cleanly)
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let val = "";
+      let inQuotes = false;
 
-            // Builds accepted answers list from Accepted_Answers + Common_Name + Scientific_Name
-            const extraAnswers = (row.Accepted_Answers || "")
-              .split("|")
-              .map(a => a.trim())
-              .filter(Boolean);
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
 
-            const allAnswers = [
-              row.Common_Name,
-              row.Scientific_Name,
-              ...extraAnswers
-            ].filter(Boolean);
-
-            return {
-              commonName: (row.Common_Name || "").trim(),
-              scientificName: (row.Scientific_Name || "").trim(),
-              family: (row.Family || "").trim(),
-              acceptedAnswers: allAnswers,
-              features: (row.Features || "").trim(),
-              images: images
-            };
-          }).filter(item => item.commonName && item.images.length > 0);
-
-          if (cetaceans.length === 0) {
-            imgBoxEl.innerHTML = "<span>No valid rows found. Check your CSV link and column headers.</span>";
-            return;
-          }
-
-          inputEl.disabled = false;
-          btnEl.disabled = false;
-          pickRandomSpecies();
-        },
-        error: function() {
-          imgBoxEl.innerHTML = `<img src="${currentSpecies.images[imgIndex]}" alt="Image failed to load: ${currentSpecies.images[imgIndex]}" />`;
+        if (char === '"' && inQuotes && next === '"') {
+          val += '"';
+          i++;
+        } else if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          row.push(val);
+          val = "";
+        } else if ((char === '\r' || char === '\n') && !inQuotes) {
+          if (char === '\r' && next === '\n') i++;
+          row.push(val);
+          if (row.some(cell => cell.trim() !== "")) rows.push(row);
+          row = [];
+          val = "";
+        } else {
+          val += char;
         }
+      }
+      if (val !== "" || row.length > 0) {
+        row.push(val);
+        if (row.some(cell => cell.trim() !== "")) rows.push(row);
+      }
+
+      const headers = rows[0].map(h => h.trim());
+      return rows.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = (r[idx] || "").trim();
+        });
+        return obj;
       });
+    }
+
+    async function loadSheetData() {
+      try {
+        const response = await fetch(SHEET_CSV_URL);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const csvText = await response.text();
+        const data = parseCSV(csvText);
+
+        cetaceans = data.map(row => {
+          const images = Object.keys(row)
+            .filter(key => key.toLowerCase().startsWith("image_") && row[key] !== "")
+            .map(key => row[key]);
+
+          const extraAnswers = (row.Accepted_Answers || "")
+            .split("|")
+            .map(a => a.trim())
+            .filter(Boolean);
+
+          const allAnswers = [
+            row.Common_Name,
+            row.Scientific_Name,
+            ...extraAnswers
+          ].filter(Boolean);
+
+          return {
+            commonName: row.Common_Name || "",
+            scientificName: row.Scientific_Name || "",
+            family: row.Family || "",
+            acceptedAnswers: allAnswers,
+            features: row.Features || "",
+            images: images
+          };
+        }).filter(item => item.commonName && item.images.length > 0);
+
+        if (cetaceans.length === 0) {
+          imgBoxEl.innerHTML = "<span>No valid rows found. Check that Row 1 has Common_Name and Image_1.</span>";
+          return;
+        }
+
+        inputEl.disabled = false;
+        btnEl.disabled = false;
+        pickRandomSpecies();
+      } catch (err) {
+        imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}). Make sure your link ends in output=csv.</span>`;
+      }
     }
 
     function pickRandomSpecies() {
@@ -194,7 +235,8 @@
 
       currentSpecies = nextSpecies;
       lastImageIndex = imgIndex;
-      imgBoxEl.innerHTML = `<img src="${currentSpecies.images[imgIndex]}" alt="Cetacean to identify" />`;
+      const imgUrl = currentSpecies.images[imgIndex];
+      imgBoxEl.innerHTML = `<img src="${imgUrl}" alt="Cetacean photo" onerror="this.parentElement.innerHTML='<span>Image failed to load. Check URL in sheet:<br><small>${imgUrl}</small></span>'" />`;
     }
 
     function normalize(text) {
