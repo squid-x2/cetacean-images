@@ -170,7 +170,7 @@
           pickRandomSpecies();
         },
         error: function() {
-          imgBoxEl.innerHTML = "<span>Error loading Google Sheet. Make sure it is published as CSV.</span>";
+          imgBoxEl.innerHTML = `<img src="${currentSpecies.images[imgIndex]}" alt="Image failed to load: ${currentSpecies.images[imgIndex]}" />`;
         }
       });
     }
