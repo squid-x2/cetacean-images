@@ -41,6 +41,7 @@
     <div class="hint-bar" id="bonus-hint" style="display: none;">Optional bonus details (+1 pt each):</div>
     <div class="bonus-grid">
       <input type="text" id="guess-sci" placeholder="Scientific name (+1)" autocomplete="off" />
+      <input type="text" id="guess-order" placeholder="Order (+1)" autocomplete="off" />
       <input type="text" id="guess-family" placeholder="Family (+1)" autocomplete="off" />
       <input type="text" id="guess-genus" placeholder="Genus (+1)" autocomplete="off" />
       <input type="text" id="guess-size" placeholder="Size (+1)" autocomplete="off" />
@@ -53,7 +54,7 @@
     </div>
     <div id="feedback" class="feedback"></div>
   </div>
- <script>
+  <script>
     // PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL INSIDE THE QUOTES BELOW:
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR6rsc_TEJcOd_lWDJ82gRCnWG5ns9mZgXjshXIFZM7Qa3hI4RBAgvk3LOYdJZB_LWYAOi-lOM_saWY/pub?gid=0&single=true&output=csv";
 
@@ -70,6 +71,7 @@
 
     const bonusFields = [
       { key: "scientificName", label: "Scientific Name", el: document.getElementById("guess-sci"), italic: true, strict: true },
+      { key: "order", label: "Order", el: document.getElementById("guess-order"), strict: true },
       { key: "family", label: "Family", el: document.getElementById("guess-family"), strict: true },
       { key: "genus", label: "Genus", el: document.getElementById("guess-genus"), italic: true, strict: true },
       { key: "size", label: "Size", el: document.getElementById("guess-size") },
@@ -172,7 +174,7 @@
         return editDistance(g, t) <= maxTypos;
       });
     }
-       function refillDeck() {
+    function refillDeck() {
       deck = [...cetaceans];
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -198,6 +200,7 @@
             commonName: row.common_name || "",
             acceptedNames: allNameAnswers,
             scientificName: splitTerms(row.scientific_name),
+            order: splitTerms(row.order),
             family: splitTerms(row.family),
             genus: splitTerms(row.genus),
             size: splitTerms(row.size),
@@ -281,7 +284,6 @@
           possibleThisRound++;
           const hit = isCloseMatch(f.el.value, answers, !f.strict);
           if (hit) earnedThisRound++;
-          // Option 1: Display only the first item before the first "|"
           const displayVal = f.italic ? `<em>${answers[0]}</em>` : answers[0];
           resultsLog.push(`${hit ? "✅ +1" : "❌ +0"} <strong>${f.label}:</strong> ${displayVal}`);
         }
