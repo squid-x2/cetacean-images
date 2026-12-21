@@ -6,15 +6,15 @@
   <title>Cetacean ID Quiz</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 2rem 1rem; margin: 0; }
-    .card { background: #1e293b; max-width: 560px; width: 100%; border-radius: 12px; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .card { background: #1e293b; max-width: 600px; width: 100%; border-radius: 12px; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
     .header { display: flex; justify-content: space-between; font-size: 0.9rem; color: #94a3b8; margin-bottom: 1rem; }
     .img-box { width: 100%; height: 290px; background: #0f172a; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: #94a3b8; text-align: center; padding: 1rem; box-sizing: border-box; word-break: break-word; }
     img { width: 100%; height: 100%; object-fit: cover; }
     .primary-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
     .bonus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
-    input { width: 100%; box-sizing: border-box; padding: 0.7rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.95rem; }
+    input { width: 100%; box-sizing: border-box; padding: 0.65rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.92rem; }
     input:focus { outline: none; border-color: #38bdf8; }
-    button { padding: 0.7rem 1.25rem; border: none; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; font-size: 1rem; white-space: nowrap; }
+    button { padding: 0.65rem 1.25rem; border: none; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; font-size: 1rem; white-space: nowrap; }
     button:hover { background: #7dd3fc; }
     button:disabled { background: #475569; cursor: not-allowed; }
     .hint-bar { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.5rem; }
@@ -46,6 +46,10 @@
       <input type="text" id="guess-size" placeholder="Size (+1)" autocomplete="off" />
       <input type="text" id="guess-diet" placeholder="Diet (+1)" autocomplete="off" />
       <input type="text" id="guess-habitat" placeholder="Habitat (+1)" autocomplete="off" />
+      <input type="text" id="guess-region" placeholder="Region (+1)" autocomplete="off" />
+      <input type="text" id="guess-status" placeholder="Endangered status (+1)" autocomplete="off" />
+      <input type="text" id="guess-social" placeholder="Social behavior (+1)" autocomplete="off" />
+      <input type="text" id="guess-morph" placeholder="Morphological differences (+1)" autocomplete="off" />
     </div>
     <div id="feedback" class="feedback"></div>
   </div>
@@ -59,21 +63,31 @@
 
     const imgBoxEl = document.getElementById("img-box");
     const nameInput = document.getElementById("guess-name");
-    const sciInput = document.getElementById("guess-sci");
-    const familyInput = document.getElementById("guess-family");
-    const genusInput = document.getElementById("guess-genus");
-    const sizeInput = document.getElementById("guess-size");
-    const dietInput = document.getElementById("guess-diet");
-    const habitatInput = document.getElementById("guess-habitat");
     const bonusHint = document.getElementById("bonus-hint");
     const btnEl = document.getElementById("action-btn");
     const feedbackEl = document.getElementById("feedback");
     const scoreEl = document.getElementById("score");
-    const allInputs = [nameInput, sciInput, familyInput, genusInput, sizeInput, dietInput, habitatInput];
+
+    const bonusFields = [
+      { key: "scientificName", label: "Scientific Name", el: document.getElementById("guess-sci"), italic: true, strict: true },
+      { key: "family", label: "Family", el: document.getElementById("guess-family"), strict: true },
+      { key: "genus", label: "Genus", el: document.getElementById("guess-genus"), italic: true, strict: true },
+      { key: "size", label: "Size", el: document.getElementById("guess-size") },
+      { key: "diet", label: "Diet", el: document.getElementById("guess-diet") },
+      { key: "habitat", label: "Habitat", el: document.getElementById("guess-habitat") },
+      { key: "region", label: "Region", el: document.getElementById("guess-region") },
+      { key: "status", label: "Endangered Status", el: document.getElementById("guess-status") },
+      { key: "social", label: "Social Behavior", el: document.getElementById("guess-social") },
+      { key: "morph", label: "Morphological Differences", el: document.getElementById("guess-morph") }
+    ];
+    const allInputs = [nameInput, ...bonusFields.map(f => f.el)];
+
+    function cleanKey(k) {
+      return (k || "").trim().toLowerCase().replace(/\s+/g, "_");
+    }
 
     function parseRawGrid(text) {
-      const NL = String.fromCharCode(10);
-      const CR = String.fromCharCode(13);
+      const NL = String.fromCharCode(10), CR = String.fromCharCode(13);
       const rows = [];
       let row = [], val = "", inQuotes = false;
       for (let i = 0; i < text.length; i++) {
@@ -97,21 +111,21 @@
 
     function gridToObjects(grid) {
       if (grid.length < 2) return [];
-      const colA = grid.map(r => (r[0] || "").trim().toLowerCase());
+      const colA = grid.map(r => cleanKey(r[0]));
       if (colA.slice(1).includes("common_name")) {
         const maxCols = Math.max(...grid.map(r => r.length));
         const items = [];
         for (let c = 1; c < maxCols; c++) {
           const obj = {};
           for (let r = 0; r < grid.length; r++) {
-            const key = (grid[r][0] || "").trim().toLowerCase();
+            const key = cleanKey(grid[r][0]);
             if (key) obj[key] = (grid[r][c] || "").trim();
           }
           items.push(obj);
         }
         return items;
       }
-      const headers = grid[0].map(h => (h || "").trim().toLowerCase());
+      const headers = grid[0].map(cleanKey);
       return grid.slice(1).map(r => {
         const obj = {};
         headers.forEach((h, idx) => { if (h) obj[h] = (r[idx] || "").trim(); });
@@ -128,7 +142,37 @@
       return (str || "").split("|").map(s => s.trim()).filter(Boolean);
     }
 
-    function refillDeck() {
+    function normalize(text) {
+      return (text || "").toLowerCase().replace(/['’.,()]/g, "").replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function editDistance(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          dp[i][j] = a[i - 1] === b[j - 1]
+            ? dp[i - 1][j - 1]
+            : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function isCloseMatch(guess, validList, allowTypos = true) {
+      const g = normalize(guess);
+      if (!g) return false;
+      return validList.some(rawTarget => {
+        const t = normalize(rawTarget);
+        if (!t) return false;
+        if (g === t) return true;
+        if (!allowTypos) return false;
+        const maxTypos = t.length <= 4 ? 0 : Math.min(3, Math.floor(t.length * 0.18));
+        return editDistance(g, t) <= maxTypos;
+      });
+    }
+       function refillDeck() {
       deck = [...cetaceans];
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -139,7 +183,8 @@
         [deck[deck.length - 1], deck[swapIdx]] = [deck[swapIdx], deck[deck.length - 1]];
       }
     }
-              async function loadSheetData() {
+
+    async function loadSheetData() {
       try {
         const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
         const response = await fetch(`${SHEET_CSV_URL}${sep}t=${Date.now()}`);
@@ -151,13 +196,17 @@
           const allNameAnswers = [row.common_name, row.scientific_name, ...splitTerms(row.accepted_answers)].filter(Boolean);
           return {
             commonName: row.common_name || "",
-            scientificName: row.scientific_name || "",
-            family: row.family || "",
-            genus: row.genus || "",
-            sizeTerms: splitTerms(row.size),
-            dietTerms: splitTerms(row.diet),
-            habitatTerms: splitTerms(row.habitat),
             acceptedNames: allNameAnswers,
+            scientificName: splitTerms(row.scientific_name),
+            family: splitTerms(row.family),
+            genus: splitTerms(row.genus),
+            size: splitTerms(row.size),
+            diet: splitTerms(row.diet),
+            habitat: splitTerms(row.habitat),
+            region: splitTerms(row.region),
+            status: splitTerms(row.endangered_status || row.status),
+            social: splitTerms(row.social_behavior || row.social),
+            morph: splitTerms(row.morphological_differences || row.morphology),
             description: row.description || row.features || "",
             trivia: row.trivia || "",
             images: images
@@ -193,16 +242,13 @@
       lastPhotoBySpecies[nextSpecies.commonName] = imgIndex;
 
       allInputs.forEach(inp => { inp.value = ""; inp.disabled = false; });
-      sciInput.style.display = currentSpecies.scientificName ? "block" : "none";
-      familyInput.style.display = currentSpecies.family ? "block" : "none";
-      genusInput.style.display = currentSpecies.genus ? "block" : "none";
-      sizeInput.style.display = currentSpecies.sizeTerms.length > 0 ? "block" : "none";
-      dietInput.style.display = currentSpecies.dietTerms.length > 0 ? "block" : "none";
-      habitatInput.style.display = currentSpecies.habitatTerms.length > 0 ? "block" : "none";
-
-      const hasBonus = currentSpecies.scientificName || currentSpecies.family || currentSpecies.genus ||
-                       currentSpecies.sizeTerms.length > 0 || currentSpecies.dietTerms.length > 0 || currentSpecies.habitatTerms.length > 0;
-      bonusHint.style.display = hasBonus ? "block" : "none";
+      let hasAnyBonus = false;
+      bonusFields.forEach(f => {
+        const active = currentSpecies[f.key] && currentSpecies[f.key].length > 0;
+        f.el.style.display = active ? "block" : "none";
+        if (active) hasAnyBonus = true;
+      });
+      bonusHint.style.display = hasAnyBonus ? "block" : "none";
       nameInput.focus();
 
       const imgUrl = currentSpecies.images[imgIndex];
@@ -214,14 +260,9 @@
       imgBoxEl.appendChild(img);
     }
 
-    function normalize(text) {
-      return text.toLowerCase().replace(/['’]/g, "").trim();
-    }
-
     function checkAnswer() {
       if (answered) { pickRandomSpecies(); return; }
-      const nameGuess = normalize(nameInput.value);
-      if (!nameGuess) { nameInput.focus(); return; }
+      if (!normalize(nameInput.value)) { nameInput.focus(); return; }
 
       answered = true;
       allInputs.forEach(inp => inp.disabled = true);
@@ -230,49 +271,21 @@
       let earnedThisRound = 0, possibleThisRound = 1;
       const resultsLog = [];
 
-      const nameHit = currentSpecies.acceptedNames.map(normalize).includes(nameGuess);
+      const nameHit = isCloseMatch(nameInput.value, currentSpecies.acceptedNames);
       if (nameHit) earnedThisRound++;
       resultsLog.push(`${nameHit ? "✅ +1" : "❌ +0"} <strong>Species:</strong> ${currentSpecies.commonName}`);
 
-      if (currentSpecies.scientificName) {
-        possibleThisRound++;
-        const sciHit = normalize(sciInput.value) === normalize(currentSpecies.scientificName);
-        if (sciHit) earnedThisRound++;
-        resultsLog.push(`${sciHit ? "✅ +1" : "❌ +0"} <strong>Scientific Name:</strong> <em>${currentSpecies.scientificName}</em>`);
-      }
-      if (currentSpecies.family) {
-        possibleThisRound++;
-        const famHit = normalize(familyInput.value) === normalize(currentSpecies.family);
-        if (famHit) earnedThisRound++;
-        resultsLog.push(`${famHit ? "✅ +1" : "❌ +0"} <strong>Family:</strong> ${currentSpecies.family}`);
-      }
-      if (currentSpecies.genus) {
-        possibleThisRound++;
-        const genHit = normalize(genusInput.value) === normalize(currentSpecies.genus);
-        if (genHit) earnedThisRound++;
-        resultsLog.push(`${genHit ? "✅ +1" : "❌ +0"} <strong>Genus:</strong> <em>${currentSpecies.genus}</em>`);
-      }
-      if (currentSpecies.sizeTerms.length > 0) {
-        possibleThisRound++;
-        const sizeGuess = normalize(sizeInput.value);
-        const sizeHit = sizeGuess && currentSpecies.sizeTerms.map(normalize).includes(sizeGuess);
-        if (sizeHit) earnedThisRound++;
-        resultsLog.push(`${sizeHit ? "✅ +1" : "❌ +0"} <strong>Size:</strong> ${currentSpecies.sizeTerms.join(", ")}`);
-      }
-      if (currentSpecies.dietTerms.length > 0) {
-        possibleThisRound++;
-        const dietGuess = normalize(dietInput.value);
-        const dietHit = dietGuess && currentSpecies.dietTerms.map(normalize).includes(dietGuess);
-        if (dietHit) earnedThisRound++;
-        resultsLog.push(`${dietHit ? "✅ +1" : "❌ +0"} <strong>Diet:</strong> ${currentSpecies.dietTerms.join(", ")}`);
-      }
-      if (currentSpecies.habitatTerms.length > 0) {
-        possibleThisRound++;
-        const habGuess = normalize(habitatInput.value);
-        const habHit = habGuess && currentSpecies.habitatTerms.map(normalize).includes(habGuess);
-        if (habHit) earnedThisRound++;
-        resultsLog.push(`${habHit ? "✅ +1" : "❌ +0"} <strong>Habitat:</strong> ${currentSpecies.habitatTerms.join(", ")}`);
-      }
+      bonusFields.forEach(f => {
+        const answers = currentSpecies[f.key];
+        if (answers && answers.length > 0) {
+          possibleThisRound++;
+          const hit = isCloseMatch(f.el.value, answers, !f.strict);
+          if (hit) earnedThisRound++;
+          // Option 1: Display only the first item before the first "|"
+          const displayVal = f.italic ? `<em>${answers[0]}</em>` : answers[0];
+          resultsLog.push(`${hit ? "✅ +1" : "❌ +0"} <strong>${f.label}:</strong> ${displayVal}`);
+        }
+      });
 
       totalEarned += earnedThisRound;
       totalPossible += possibleThisRound;
