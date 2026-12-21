@@ -134,13 +134,14 @@
         [deck[deck.length - 1], deck[swapIdx]] = [deck[swapIdx], deck[deck.length - 1]];
       }
     }
-         async function loadSheetData() {
+             async function loadSheetData() {
       try {
         const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
         const response = await fetch(`${SHEET_CSV_URL}${sep}t=${Date.now()}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const csvText = await response.text();
-        const records = gridToObjects(parseRawGrid(csvText));
+        const grid = parseRawGrid(csvText);
+        const records = gridToObjects(grid);
 
         cetaceans = records.map(row => {
           const images = Object.keys(row).filter(k => k.startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
@@ -158,7 +159,7 @@
         }).filter(item => item.commonName && item.images.length > 0);
 
         if (cetaceans.length === 0) {
-          imgBoxEl.innerHTML = "<span>No valid species found. Check Common_Name and Image_1 in your sheet.</span>";
+          imgBoxEl.innerHTML = `<span style="font-size:0.8rem;">Debug Info:<br>Rows parsed: ${grid.length} | Records: ${records.length}<br>First record keys: ${records[0] ? Object.keys(records[0]).join(", ") : "none"}<br>First record data: ${records[0] ? JSON.stringify(records[0]) : "none"}</span>`;
           return;
         }
         btnEl.disabled = false;
