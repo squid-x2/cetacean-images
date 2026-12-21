@@ -90,25 +90,26 @@
       return rows;
     }
 
-    function gridToObjects(grid) {
+     function gridToObjects(grid) {
       if (grid.length < 2) return [];
-      const colA = grid.map(r => (r[0] || "").toLowerCase());
-      if (colA.includes("common_name")) {
+      const colA = grid.map(r => (r[0] || "").trim().toLowerCase());
+      if (colA.slice(1).includes("common_name")) {
         const maxCols = Math.max(...grid.map(r => r.length));
         const items = [];
         for (let c = 1; c < maxCols; c++) {
           const obj = {};
           for (let r = 0; r < grid.length; r++) {
-            if (grid[r][0]) obj[grid[r][0]] = grid[r][c] || "";
+            const key = (grid[r][0] || "").trim().toLowerCase();
+            if (key) obj[key] = (grid[r][c] || "").trim();
           }
           items.push(obj);
         }
         return items;
       }
-      const headers = grid[0];
+      const headers = grid[0].map(h => (h || "").trim().toLowerCase());
       return grid.slice(1).map(r => {
         const obj = {};
-        headers.forEach((h, idx) => { if (h) obj[h] = r[idx] || ""; });
+        headers.forEach((h, idx) => { if (h) obj[h] = (r[idx] || "").trim(); });
         return obj;
       });
     }
