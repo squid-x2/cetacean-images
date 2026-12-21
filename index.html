@@ -8,8 +8,9 @@
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 2rem 1rem; margin: 0; }
     .card { background: #1e293b; max-width: 600px; width: 100%; border-radius: 12px; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
     .header { display: flex; justify-content: space-between; font-size: 0.9rem; color: #94a3b8; margin-bottom: 1rem; }
-    .img-box { width: 100%; height: 290px; background: #0f172a; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: #94a3b8; text-align: center; padding: 1rem; box-sizing: border-box; word-break: break-word; }
+    .img-box { width: 100%; height: 290px; background: #0f172a; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 0.4rem; color: #94a3b8; text-align: center; padding: 1rem; box-sizing: border-box; word-break: break-word; }
     img { width: 100%; height: 100%; object-fit: cover; }
+    .img-credit { font-size: 0.78rem; color: #94a3b8; text-align: right; margin-bottom: 0.85rem; min-height: 0.2rem; font-style: italic; }
     .primary-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
     .bonus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
     input { width: 100%; box-sizing: border-box; padding: 0.65rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.92rem; }
@@ -34,6 +35,7 @@
       <span id="score">Points: 0 / 0</span>
     </div>
     <div class="img-box" id="img-box"><span>Loading species from Google Sheet...</span></div>
+    <div class="img-credit" id="img-credit"></div>
     <div class="primary-row">
       <input type="text" id="guess-name" placeholder="Species name (required, +1 pt)..." autocomplete="off" disabled />
       <button id="action-btn" disabled>Check</button>
@@ -63,6 +65,7 @@
     let totalEarned = 0, totalPossible = 0, answered = false;
 
     const imgBoxEl = document.getElementById("img-box");
+    const imgCreditEl = document.getElementById("img-credit");
     const nameInput = document.getElementById("guess-name");
     const bonusHint = document.getElementById("bonus-hint");
     const btnEl = document.getElementById("action-btn");
@@ -194,7 +197,17 @@
         const records = gridToObjects(parseRawGrid(await response.text()));
 
         cetaceans = records.map(row => {
-          const images = Object.keys(row).filter(k => k.startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
+          // Pairs each Image_N with matching Credit_N (or inline "url | credit")
+          const photos = Object.keys(row)
+            .filter(k => k.startsWith("image_") && row[k] !== "")
+            .map(k => {
+              const num = k.replace("image_", "");
+              const parts = row[k].split("|").map(s => s.trim());
+              const url = fixUrl(parts[0]);
+              const credit = (row[`credit_${num}`] || row[`image_${num}_credit`] || parts[1] || "").trim();
+              return { url, credit };
+            });
+
           const allNameAnswers = [row.common_name, row.scientific_name, ...splitTerms(row.accepted_answers)].filter(Boolean);
           return {
             commonName: row.common_name || "",
@@ -212,9 +225,9 @@
             morph: splitTerms(row.morphological_differences || row.morphology),
             description: row.description || row.features || "",
             trivia: row.trivia || "",
-            images: images
+            photos: photos
           };
-        }).filter(item => item.commonName && item.images.length > 0);
+        }).filter(item => item.commonName && item.photos.length > 0);
 
         if (cetaceans.length === 0) {
           imgBoxEl.innerHTML = "<span>No valid species found. Check Common_Name and Image_1 in your sheet.</span>";
@@ -235,9 +248,9 @@
       const nextSpecies = deck.pop();
 
       const prevPhotoIdx = lastPhotoBySpecies[nextSpecies.commonName];
-      let imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
-      if (nextSpecies.images.length > 1 && prevPhotoIdx !== undefined) {
-        while (imgIndex === prevPhotoIdx) imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
+      let imgIndex = Math.floor(Math.random() * nextSpecies.photos.length);
+      if (nextSpecies.photos.length > 1 && prevPhotoIdx !== undefined) {
+        while (imgIndex === prevPhotoIdx) imgIndex = Math.floor(Math.random() * nextSpecies.photos.length);
       }
 
       currentSpecies = nextSpecies;
@@ -254,12 +267,14 @@
       bonusHint.style.display = hasAnyBonus ? "block" : "none";
       nameInput.focus();
 
-      const imgUrl = currentSpecies.images[imgIndex];
+      const photoObj = currentSpecies.photos[imgIndex];
+      imgCreditEl.textContent = photoObj.credit ? photoObj.credit : "";
+
       imgBoxEl.innerHTML = "";
       const img = document.createElement("img");
-      img.src = imgUrl;
+      img.src = photoObj.url;
       img.alt = "Cetacean to identify";
-      img.onerror = () => { imgBoxEl.innerHTML = `<span>Photo failed to load:<br><small>${imgUrl}</small></span>`; };
+      img.onerror = () => { imgBoxEl.innerHTML = `<span>Photo failed to load:<br><small>${photoObj.url}</small></span>`; };
       imgBoxEl.appendChild(img);
     }
 
@@ -300,7 +315,7 @@
       const notesHtml = currentSpecies.description ? `<br><strong>ID Notes:</strong> ${currentSpecies.description}` : "";
       const triviaHtml = currentSpecies.trivia ? `<div class="trivia-box"><strong>Trivia:</strong> ${currentSpecies.trivia}</div>` : "";
       feedbackEl.className = `feedback ${cardStyle}`;
-      feedbackEl.innerHTML = `<strong>Round Score: ${earnedThisRound} / ${possibleThisRound} pts</strong>${notesHtml}<div class="breakdown">${resultsLog.join("<br>")}</div>${triviaHtml}<div class="photo-badge">Photo ${lastImageIndex + 1} of ${currentSpecies.images.length} for this species</div>`;
+      feedbackEl.innerHTML = `<strong>Round Score: ${earnedThisRound} / ${possibleThisRound} pts</strong>${notesHtml}<div class="breakdown">${resultsLog.join("<br>")}</div>${triviaHtml}<div class="photo-badge">Photo ${lastImageIndex + 1} of ${currentSpecies.photos.length} for this species</div>`;
       feedbackEl.style.display = "block";
     }
 
