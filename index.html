@@ -67,6 +67,8 @@
     const allInputs = [nameInput, sciInput, familyInput, dietInput, habitatInput];
 
     function parseRawGrid(text) {
+      const NL = String.fromCharCode(10);
+      const CR = String.fromCharCode(13);
       const rows = [];
       let row = [], val = "", inQuotes = false;
       for (let i = 0; i < text.length; i++) {
@@ -74,8 +76,8 @@
         if (char === '"' && inQuotes && next === '"') { val += '"'; i++; }
         else if (char === '"') { inQuotes = !inQuotes; }
         else if (char === ',' && !inQuotes) { row.push(val.trim()); val = ""; }
-        else if ((char === '\r' || char === '\n') && !inQuotes) {
-          if (char === '\r' && next === '\n') i++;
+        else if ((char === CR || char === NL) && !inQuotes) {
+          if (char === CR && next === NL) i++;
           row.push(val.trim());
           if (row.some(cell => cell !== "")) rows.push(row);
           row = []; val = "";
@@ -131,17 +133,13 @@
         [deck[deck.length - 1], deck[swapIdx]] = [deck[swapIdx], deck[deck.length - 1]];
       }
     }
-     async function loadSheetData() {
+         async function loadSheetData() {
       try {
         const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
         const response = await fetch(`${SHEET_CSV_URL}${sep}t=${Date.now()}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const csvText = await response.text();
-        
-        // Split lines reliably regardless of \r\n or \n
-        const rawLines = csvText.split(/\r?\n/).filter(l => l.trim() !== "");
-        const grid = parseRawGrid(rawLines.join("\n"));
-        const records = gridToObjects(grid);
+        const records = gridToObjects(parseRawGrid(csvText));
 
         cetaceans = records.map(row => {
           const images = Object.keys(row).filter(k => k.startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
@@ -159,7 +157,7 @@
         }).filter(item => item.commonName && item.images.length > 0);
 
         if (cetaceans.length === 0) {
-          imgBoxEl.innerHTML = `<span style="font-size:0.8rem;">0 species parsed. Raw preview:<br>${csvText.slice(0, 200).replace(/</g, "&lt;")}</span>`;
+          imgBoxEl.innerHTML = "<span>No valid species found. Check Common_Name and Image_1 in your sheet.</span>";
           return;
         }
         btnEl.disabled = false;
@@ -168,6 +166,7 @@
         imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}).</span>`;
       }
     }
+
     function pickRandomSpecies() {
       answered = false;
       feedbackEl.style.display = "none";
