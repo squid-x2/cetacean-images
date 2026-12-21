@@ -5,262 +5,200 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cetacean ID Quiz</title>
   <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      display: flex;
-      justify-content: center;
-      padding: 2rem 1rem;
-      margin: 0;
-    }
-    .card {
-      background: #1e293b;
-      max-width: 540px;
-      width: 100%;
-      border-radius: 12px;
-      padding: 1.5rem;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.9rem;
-      color: #94a3b8;
-      margin-bottom: 1rem;
-    }
-    .img-box {
-      width: 100%;
-      height: 300px;
-      background: #0f172a;
-      border-radius: 8px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 1rem;
-      color: #94a3b8;
-      text-align: center;
-      padding: 1rem;
-      box-sizing: border-box;
-      word-break: break-word;
-    }
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .controls {
-      display: flex;
-      gap: 0.5rem;
-    }
-    input {
-      flex: 1;
-      padding: 0.75rem;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #fff;
-      font-size: 1rem;
-    }
-    button {
-      padding: 0.75rem 1.25rem;
-      border: none;
-      border-radius: 8px;
-      background: #38bdf8;
-      color: #0f172a;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 1rem;
-    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 2rem 1rem; margin: 0; }
+    .card { background: #1e293b; max-width: 560px; width: 100%; border-radius: 12px; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+    .header { display: flex; justify-content: space-between; font-size: 0.9rem; color: #94a3b8; margin-bottom: 1rem; }
+    .img-box { width: 100%; height: 290px; background: #0f172a; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: #94a3b8; text-align: center; padding: 1rem; box-sizing: border-box; word-break: break-word; }
+    img { width: 100%; height: 100%; object-fit: cover; }
+    .primary-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .bonus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
+    input { width: 100%; box-sizing: border-box; padding: 0.7rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 0.95rem; }
+    input:focus { outline: none; border-color: #38bdf8; }
+    button { padding: 0.7rem 1.25rem; border: none; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; font-size: 1rem; white-space: nowrap; }
     button:hover { background: #7dd3fc; }
     button:disabled { background: #475569; cursor: not-allowed; }
-    .feedback {
-      margin-top: 1rem;
-      padding: 1rem;
-      border-radius: 8px;
-      display: none;
-      line-height: 1.5;
-    }
+    .hint-bar { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.5rem; }
+    .feedback { margin-top: 1rem; padding: 1rem; border-radius: 8px; display: none; line-height: 1.5; }
     .correct { background: #064e3b; border: 1px solid #10b981; }
+    .partial { background: #1e3a5f; border: 1px solid #38bdf8; }
     .wrong { background: #7f1d1d; border: 1px solid #ef4444; }
-    .sci-name { font-style: italic; color: #cbd5e1; }
-    .photo-badge {
-      font-size: 0.8rem;
-      color: #94a3b8;
-      margin-top: 0.5rem;
-    }
+    .breakdown { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid rgba(255,255,255,0.15); font-size: 0.9rem; }
+    .photo-badge { font-size: 0.8rem; color: #94a3b8; margin-top: 0.6rem; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="header">
       <span>Cetacean Field ID</span>
-      <span id="score">Score: 0 / 0</span>
+      <span id="score">Points: 0 / 0</span>
     </div>
-
-    <div class="img-box" id="img-box">
-      <span>Loading species from Google Sheet...</span>
-    </div>
-
-    <div class="controls">
-      <input type="text" id="guess-input" placeholder="Type common or scientific name..." autocomplete="off" disabled />
+    <div class="img-box" id="img-box"><span>Loading species from Google Sheet...</span></div>
+    <div class="primary-row">
+      <input type="text" id="guess-name" placeholder="Species name (required, +1 pt)..." autocomplete="off" disabled />
       <button id="action-btn" disabled>Check</button>
     </div>
-
+    <div class="hint-bar" id="bonus-hint" style="display: none;">Optional bonus details (+1 pt each):</div>
+    <div class="bonus-grid">
+      <input type="text" id="guess-sci" placeholder="Scientific name (+1)" autocomplete="off" />
+      <input type="text" id="guess-family" placeholder="Family (+1)" autocomplete="off" />
+      <input type="text" id="guess-diet" placeholder="Diet (+1)" autocomplete="off" />
+      <input type="text" id="guess-habitat" placeholder="Habitat (+1)" autocomplete="off" />
+    </div>
     <div id="feedback" class="feedback"></div>
   </div>
-
   <script>
     // PASTE YOUR PUBLISHED GOOGLE SHEET CSV URL INSIDE THE QUOTES BELOW:
     const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR6rsc_TEJcOd_lWDJ82gRCnWG5ns9mZgXjshXIFZM7Qa3hI4RBAgvk3LOYdJZB_LWYAOi-lOM_saWY/pub?gid=0&single=true&output=csv";
 
-    let cetaceans = [];
-    let currentSpecies = null;
-    let lastImageIndex = -1;
-    let score = 0;
-    let total = 0;
-    let answered = false;
+    let cetaceans = [], deck = [], currentSpecies = null, lastImageIndex = -1;
+    const lastPhotoBySpecies = {};
+    let totalEarned = 0, totalPossible = 0, answered = false;
 
     const imgBoxEl = document.getElementById("img-box");
-    const inputEl = document.getElementById("guess-input");
+    const nameInput = document.getElementById("guess-name");
+    const sciInput = document.getElementById("guess-sci");
+    const familyInput = document.getElementById("guess-family");
+    const dietInput = document.getElementById("guess-diet");
+    const habitatInput = document.getElementById("guess-habitat");
+    const bonusHint = document.getElementById("bonus-hint");
     const btnEl = document.getElementById("action-btn");
     const feedbackEl = document.getElementById("feedback");
     const scoreEl = document.getElementById("score");
+    const allInputs = [nameInput, sciInput, familyInput, dietInput, habitatInput];
 
-    // Self-contained CSV parser (no external libraries required)
-    function parseCSV(text) {
+    function parseRawGrid(text) {
       const rows = [];
-      let row = [];
-      let val = "";
-      let inQuotes = false;
-
+      let row = [], val = "", inQuotes = false;
       for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        const next = text[i + 1];
-
-        if (char === '"' && inQuotes && next === '"') {
-          val += '"';
-          i++;
-        } else if (char === '"') {
-          inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-          row.push(val);
-          val = "";
-        } else if ((char === '\r' || char === '\n') && !inQuotes) {
+        const char = text[i], next = text[i + 1];
+        if (char === '"' && inQuotes && next === '"') { val += '"'; i++; }
+        else if (char === '"') { inQuotes = !inQuotes; }
+        else if (char === ',' && !inQuotes) { row.push(val.trim()); val = ""; }
+        else if ((char === '\r' || char === '\n') && !inQuotes) {
           if (char === '\r' && next === '\n') i++;
-          row.push(val);
-          if (row.some(cell => cell.trim() !== "")) rows.push(row);
-          row = [];
-          val = "";
-        } else {
-          val += char;
-        }
+          row.push(val.trim());
+          if (row.some(cell => cell !== "")) rows.push(row);
+          row = []; val = "";
+        } else { val += char; }
       }
       if (val !== "" || row.length > 0) {
-        row.push(val);
-        if (row.some(cell => cell.trim() !== "")) rows.push(row);
+        row.push(val.trim());
+        if (row.some(cell => cell !== "")) rows.push(row);
       }
+      return rows;
+    }
 
-      if (rows.length < 2) return [];
-
-      const headers = rows[0].map(h => h.trim());
-      return rows.slice(1).map(r => {
+    function gridToObjects(grid) {
+      if (grid.length < 2) return [];
+      const colA = grid.map(r => (r[0] || "").toLowerCase());
+      if (colA.includes("common_name")) {
+        const maxCols = Math.max(...grid.map(r => r.length));
+        const items = [];
+        for (let c = 1; c < maxCols; c++) {
+          const obj = {};
+          for (let r = 0; r < grid.length; r++) {
+            if (grid[r][0]) obj[grid[r][0]] = grid[r][c] || "";
+          }
+          items.push(obj);
+        }
+        return items;
+      }
+      const headers = grid[0];
+      return grid.slice(1).map(r => {
         const obj = {};
-        headers.forEach((h, idx) => {
-          obj[h] = (r[idx] || "").trim();
-        });
+        headers.forEach((h, idx) => { if (h) obj[h] = r[idx] || ""; });
         return obj;
       });
     }
 
+    function fixUrl(url) {
+      if (!url) return "";
+      return (url.startsWith("http://") || url.startsWith("https://")) ? url : "https://" + url;
+    }
+
+    function splitTerms(str) {
+      return (str || "").split("|").map(s => s.trim()).filter(Boolean);
+    }
+
+    function refillDeck() {
+      deck = [...cetaceans];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      if (deck.length > 1 && currentSpecies && deck[deck.length - 1].commonName === currentSpecies.commonName) {
+        const swapIdx = Math.floor(Math.random() * (deck.length - 1));
+        [deck[deck.length - 1], deck[swapIdx]] = [deck[swapIdx], deck[deck.length - 1]];
+      }
+    }
     async function loadSheetData() {
       if (!SHEET_CSV_URL || SHEET_CSV_URL.includes("PASTE_YOUR_PUBLISHED")) {
-        imgBoxEl.innerHTML = "<span>Paste your published Google Sheet CSV URL into line 88 of index.html.</span>";
+        imgBoxEl.innerHTML = "<span>Paste your published Google Sheet CSV URL into index.html.</span>";
         return;
       }
-
       try {
-        // Cache-buster query param ensures fresh sheet edits load faster
-        const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
-        const response = await fetch(`${SHEET_CSV_URL}${separator}t=${Date.now()}`);
+        const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const response = await fetch(`${SHEET_CSV_URL}${sep}t=${Date.now()}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const records = gridToObjects(parseRawGrid(await response.text()));
 
-        const csvText = await response.text();
-        if (csvText.trim().startsWith("<!DOCTYPE") || csvText.trim().startsWith("<html")) {
-          imgBoxEl.innerHTML = "<span>Your link returned a webpage instead of CSV data. Re-publish your sheet as Comma-separated values (.csv).</span>";
-          return;
-        }
-
-        const data = parseCSV(csvText);
-
-        cetaceans = data.map(row => {
-          const images = Object.keys(row)
-            .filter(key => key.toLowerCase().startsWith("image_") && row[key] !== "")
-            .map(key => row[key]);
-
-          const extraAnswers = (row.Accepted_Answers || "")
-            .split("|")
-            .map(a => a.trim())
-            .filter(Boolean);
-
-          const allAnswers = [
-            row.Common_Name,
-            row.Scientific_Name,
-            ...extraAnswers
-          ].filter(Boolean);
-
+        cetaceans = records.map(row => {
+          const images = Object.keys(row).filter(k => k.toLowerCase().startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
+          const allNameAnswers = [row.Common_Name, row.Scientific_Name, ...splitTerms(row.Accepted_Answers)].filter(Boolean);
           return {
             commonName: row.Common_Name || "",
             scientificName: row.Scientific_Name || "",
             family: row.Family || "",
-            acceptedAnswers: allAnswers,
-            features: row.Features || "",
+            dietTerms: splitTerms(row.Diet),
+            habitatTerms: splitTerms(row.Habitat),
+            acceptedNames: allNameAnswers,
+            description: row.Description || row.Features || "",
             images: images
           };
         }).filter(item => item.commonName && item.images.length > 0);
 
         if (cetaceans.length === 0) {
-          imgBoxEl.innerHTML = "<span>No valid rows found. Make sure Row 1 has Common_Name and Image_1, and at least one row has a photo URL.</span>";
+          imgBoxEl.innerHTML = "<span>No valid species found. Check Common_Name and Image_1 in your sheet.</span>";
           return;
         }
-
-        inputEl.disabled = false;
         btnEl.disabled = false;
         pickRandomSpecies();
       } catch (err) {
-        imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}). Check that your sheet is published to the web as CSV.</span>`;
+        imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}).</span>`;
       }
     }
 
     function pickRandomSpecies() {
       answered = false;
       feedbackEl.style.display = "none";
-      inputEl.value = "";
-      inputEl.disabled = false;
       btnEl.textContent = "Check";
-      inputEl.focus();
+      if (deck.length === 0) refillDeck();
+      const nextSpecies = deck.pop();
 
-      const nextSpecies = cetaceans[Math.floor(Math.random() * cetaceans.length)];
-
+      const prevPhotoIdx = lastPhotoBySpecies[nextSpecies.commonName];
       let imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
-      if (nextSpecies === currentSpecies && nextSpecies.images.length > 1) {
-        while (imgIndex === lastImageIndex) {
-          imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
-        }
+      if (nextSpecies.images.length > 1 && prevPhotoIdx !== undefined) {
+        while (imgIndex === prevPhotoIdx) imgIndex = Math.floor(Math.random() * nextSpecies.images.length);
       }
 
       currentSpecies = nextSpecies;
       lastImageIndex = imgIndex;
-      const imgUrl = currentSpecies.images[imgIndex];
+      lastPhotoBySpecies[nextSpecies.commonName] = imgIndex;
 
+      allInputs.forEach(inp => { inp.value = ""; inp.disabled = false; });
+      sciInput.style.display = currentSpecies.scientificName ? "block" : "none";
+      familyInput.style.display = currentSpecies.family ? "block" : "none";
+      dietInput.style.display = currentSpecies.dietTerms.length > 0 ? "block" : "none";
+      habitatInput.style.display = currentSpecies.habitatTerms.length > 0 ? "block" : "none";
+      bonusHint.style.display = (currentSpecies.scientificName || currentSpecies.family || currentSpecies.dietTerms.length > 0 || currentSpecies.habitatTerms.length > 0) ? "block" : "none";
+      nameInput.focus();
+
+      const imgUrl = currentSpecies.images[imgIndex];
       imgBoxEl.innerHTML = "";
       const img = document.createElement("img");
       img.src = imgUrl;
       img.alt = "Cetacean to identify";
-      img.onerror = () => {
-        imgBoxEl.innerHTML = `<span>Photo failed to load. Check this URL in your sheet:<br><small>${imgUrl}</small></span>`;
-      };
+      img.onerror = () => { imgBoxEl.innerHTML = `<span>Photo failed to load:<br><small>${imgUrl}</small></span>`; };
       imgBoxEl.appendChild(img);
     }
 
@@ -269,42 +207,66 @@
     }
 
     function checkAnswer() {
-      if (answered) {
-        pickRandomSpecies();
-        return;
-      }
-
-      const userGuess = normalize(inputEl.value);
-      if (!userGuess) return;
+      if (answered) { pickRandomSpecies(); return; }
+      const nameGuess = normalize(nameInput.value);
+      if (!nameGuess) { nameInput.focus(); return; }
 
       answered = true;
-      total++;
-      inputEl.disabled = true;
+      allInputs.forEach(inp => inp.disabled = true);
       btnEl.textContent = "Next";
 
-      const isCorrect = currentSpecies.acceptedAnswers
-        .map(normalize)
-        .includes(userGuess);
+      let earnedThisRound = 0, possibleThisRound = 1;
+      const resultsLog = [];
 
-      if (isCorrect) score++;
-      scoreEl.textContent = `Score: ${score} / ${total}`;
+      const nameHit = currentSpecies.acceptedNames.map(normalize).includes(nameGuess);
+      if (nameHit) earnedThisRound++;
+      resultsLog.push(`${nameHit ? "✅ +1" : "❌ +0"} <strong>Species:</strong> ${currentSpecies.commonName}`);
 
-      feedbackEl.className = `feedback ${isCorrect ? "correct" : "wrong"}`;
-      feedbackEl.innerHTML = `
-        <strong>${isCorrect ? "Correct!" : "Not quite."}</strong> 
-        ${currentSpecies.commonName} (<span class="sci-name">${currentSpecies.scientificName}</span>)${currentSpecies.family ? ` — ${currentSpecies.family}` : ""}<br/>
-        ${currentSpecies.features ? `<div style="margin-top: 0.4rem;">${currentSpecies.features}</div>` : ""}
-        <div class="photo-badge">Photo ${lastImageIndex + 1} of ${currentSpecies.images.length} for this species</div>
-      `;
+      if (currentSpecies.scientificName) {
+        possibleThisRound++;
+        const sciHit = normalize(sciInput.value) === normalize(currentSpecies.scientificName);
+        if (sciHit) earnedThisRound++;
+        resultsLog.push(`${sciHit ? "✅ +1" : "❌ +0"} <strong>Scientific Name:</strong> <em>${currentSpecies.scientificName}</em>`);
+      }
+      if (currentSpecies.family) {
+        possibleThisRound++;
+        const famHit = normalize(familyInput.value) === normalize(currentSpecies.family);
+        if (famHit) earnedThisRound++;
+        resultsLog.push(`${famHit ? "✅ +1" : "❌ +0"} <strong>Family:</strong> ${currentSpecies.family}`);
+      }
+      if (currentSpecies.dietTerms.length > 0) {
+        possibleThisRound++;
+        const dietGuess = normalize(dietInput.value);
+        const dietHit = dietGuess && currentSpecies.dietTerms.map(normalize).includes(dietGuess);
+        if (dietHit) earnedThisRound++;
+        resultsLog.push(`${dietHit ? "✅ +1" : "❌ +0"} <strong>Diet:</strong> ${currentSpecies.dietTerms.join(", ")}`);
+      }
+      if (currentSpecies.habitatTerms.length > 0) {
+        possibleThisRound++;
+        const habGuess = normalize(habitatInput.value);
+        const habHit = habGuess && currentSpecies.habitatTerms.map(normalize).includes(habGuess);
+        if (habHit) earnedThisRound++;
+        resultsLog.push(`${habHit ? "✅ +1" : "❌ +0"} <strong>Habitat:</strong> ${currentSpecies.habitatTerms.join(", ")}`);
+      }
+
+      totalEarned += earnedThisRound;
+      totalPossible += possibleThisRound;
+      scoreEl.textContent = `Points: ${totalEarned} / ${totalPossible}`;
+
+      let cardStyle = "wrong";
+      if (earnedThisRound === possibleThisRound) cardStyle = "correct";
+      else if (earnedThisRound > 0) cardStyle = "partial";
+
+      const notesHtml = currentSpecies.description ? `<br><strong>ID Notes:</strong> ${currentSpecies.description}` : "";
+      feedbackEl.className = `feedback ${cardStyle}`;
+      feedbackEl.innerHTML = `<strong>Round Score: ${earnedThisRound} / ${possibleThisRound} pts</strong>${notesHtml}<div class="breakdown">${resultsLog.join("<br>")}</div><div class="photo-badge">Photo ${lastImageIndex + 1} of ${currentSpecies.images.length} for this species</div>`;
       feedbackEl.style.display = "block";
     }
 
     btnEl.addEventListener("click", checkAnswer);
-    inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") checkAnswer();
-    });
-
+    allInputs.forEach(inp => inp.addEventListener("keydown", e => { if (e.key === "Enter") checkAnswer(); }));
     loadSheetData();
   </script>
 </body>
 </html>
+
