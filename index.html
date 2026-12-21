@@ -131,34 +131,35 @@
         [deck[deck.length - 1], deck[swapIdx]] = [deck[swapIdx], deck[deck.length - 1]];
       }
     }
-    async function loadSheetData() {
-      if (!SHEET_CSV_URL || SHEET_CSV_URL.includes("PASTE_YOUR_PUBLISHED")) {
-        imgBoxEl.innerHTML = "<span>Paste your published Google Sheet CSV URL into index.html.</span>";
-        return;
-      }
+     async function loadSheetData() {
       try {
         const sep = SHEET_CSV_URL.includes("?") ? "&" : "?";
         const response = await fetch(`${SHEET_CSV_URL}${sep}t=${Date.now()}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const records = gridToObjects(parseRawGrid(await response.text()));
+        const csvText = await response.text();
+        
+        // Split lines reliably regardless of \r\n or \n
+        const rawLines = csvText.split(/\r?\n/).filter(l => l.trim() !== "");
+        const grid = parseRawGrid(rawLines.join("\n"));
+        const records = gridToObjects(grid);
 
         cetaceans = records.map(row => {
-          const images = Object.keys(row).filter(k => k.toLowerCase().startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
-          const allNameAnswers = [row.Common_Name, row.Scientific_Name, ...splitTerms(row.Accepted_Answers)].filter(Boolean);
+          const images = Object.keys(row).filter(k => k.startsWith("image_") && row[k] !== "").map(k => fixUrl(row[k]));
+          const allNameAnswers = [row.common_name, row.scientific_name, ...splitTerms(row.accepted_answers)].filter(Boolean);
           return {
-            commonName: row.Common_Name || "",
-            scientificName: row.Scientific_Name || "",
-            family: row.Family || "",
-            dietTerms: splitTerms(row.Diet),
-            habitatTerms: splitTerms(row.Habitat),
+            commonName: row.common_name || "",
+            scientificName: row.scientific_name || "",
+            family: row.family || "",
+            dietTerms: splitTerms(row.diet),
+            habitatTerms: splitTerms(row.habitat),
             acceptedNames: allNameAnswers,
-            description: row.Description || row.Features || "",
+            description: row.description || row.features || "",
             images: images
           };
         }).filter(item => item.commonName && item.images.length > 0);
 
         if (cetaceans.length === 0) {
-          imgBoxEl.innerHTML = "<span>No valid species found. Check Common_Name and Image_1 in your sheet.</span>";
+          imgBoxEl.innerHTML = `<span style="font-size:0.8rem;">0 species parsed. Raw preview:<br>${csvText.slice(0, 200).replace(/</g, "&lt;")}</span>`;
           return;
         }
         btnEl.disabled = false;
@@ -167,7 +168,6 @@
         imgBoxEl.innerHTML = `<span>Could not load Google Sheet (${err.message}).</span>`;
       }
     }
-
     function pickRandomSpecies() {
       answered = false;
       feedbackEl.style.display = "none";
